@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BioRun – Class 6 Biology Game</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&family=Baloo+2:wght@700;800&display=swap');
+
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:#1a1a2e;display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:'Nunito',sans-serif;overflow:hidden;}
+
+#wrapper{position:relative;width:800px;height:520px;border-radius:20px;overflow:hidden;box-shadow:0 0 60px rgba(0,200,100,0.3);}
+
+canvas{display:block;position:absolute;top:0;left:0;}
+
+/* HUD */
+#hud{position:absolute;top:0;left:0;width:100%;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;z-index:10;pointer-events:none;}
+.hud-box{background:rgba(0,0,0,0.55);border:1.5px solid rgba(255,255,255,0.15);border-radius:30px;padding:6px 14px;color:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px;}
+#livesBox span{font-size:16px;}
+
+/* Question panel */
+#qPanel{
+  position:absolute;bottom:0;left:0;width:100%;
+  background:linear-gradient(180deg,rgba(10,20,10,0.0) 0%,rgba(10,30,10,0.97) 14%);
+  padding:14px 20px 16px;
+  z-index:20;
+  transform:translateY(100%);
+  transition:transform 0.35s cubic-bezier(.4,1.4,.6,1);
+}
+#qPanel.show{transform:translateY(0);}
+#qText{color:#e8ffe0;font-family:'Baloo 2',cursive;font-size:17px;font-weight:700;margin-bottom:10px;line-height:1.4;text-shadow:0 1px 4px rgba(0,0,0,0.8);}
+#opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.opt{
+  padding:9px 12px;border-radius:10px;border:2px solid rgba(100,255,140,0.3);
+  background:rgba(0,80,30,0.6);color:#b8ffcc;font-family:'Nunito',sans-serif;
+  font-size:13px;font-weight:700;cursor:pointer;text-align:left;
+  display:flex;align-items:center;gap:8px;
+  transition:all 0.15s;
+}
+.opt:hover{background:rgba(0,160,60,0.7);border-color:#4eff90;color:#fff;}
+.opt.correct{background:rgba(0,200,80,0.85);border-color:#00ff88;color:#fff;animation:pop 0.35s ease;}
+.opt.wrong{background:rgba(220,40,40,0.85);border-color:#ff4444;color:#fff;animation:shake 0.35s ease;}
+.opt-letter{width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;}
+@keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.06)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+/* Timer bar inside qPanel */
+#timerBar{height:4px;border-radius:4px;background:#ff4444;width:100%;transition:width linear;margin-bottom:10px;}
+
+/* Overlays */
+.overlay{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;background:rgba(5,15,5,0.92);backdrop-filter:blur(4px);}
+.overlay h1{font-family:'Baloo 2',cursive;font-size:2.8rem;font-weight:800;color:#4eff90;text-shadow:0 0 20px rgba(78,255,144,0.6);margin-bottom:8px;}
+.overlay p{color:#a0ffb8;font-size:1.1rem;margin-bottom:24px;}
+.overlay .sub{color:#5a9a70;font-size:0.9rem;margin-top:4px;}
+.btn-big{padding:14px 36px;font-family:'Baloo 2',cursive;font-size:1.3rem;font-weight:800;background:linear-gradient(135deg,#00c850,#00a040);color:#fff;border:none;border-radius:14px;cursor:pointer;box-shadow:0 4px 20px rgba(0,200,80,0.5);transition:transform 0.15s;}
+.btn-big:hover{transform:translateY(-3px);}
+.stats-row{display:flex;gap:20px;margin-bottom:20px;}
+.stat{background:rgba(0,80,30,0.6);border:1.5px solid rgba(78,255,144,0.3);border-radius:12px;padding:12px 20px;color:#fff;}
+.stat-n{font-family:'Baloo 2',cursive;font-size:2rem;font-weight:800;color:#4eff90;display:block;}
+.stat-l{font-size:0.8rem;color:#80c898;}
+.lives-display{font-size:1.6rem;margin-bottom:6px;}
+#feedback-msg{position:absolute;top:55px;left:50%;transform:translateX(-50%);font-family:'Baloo 2',cursive;font-size:1.2rem;font-weight:800;padding:8px 20px;border-radius:30px;z-index:25;pointer-events:none;opacity:0;transition:opacity 0.3s;}
+#feedback-msg.show{opacity:1;}
+#feedback-msg.good{background:rgba(0,200,80,0.9);color:#fff;box-shadow:0 2px 12px rgba(0,200,80,0.5);}
+#feedback-msg.bad{background:rgba(220,40,40,0.9);color:#fff;box-shadow:0 2px 12px rgba(220,40,40,0.5);}
+
+/* Fact popup */
+#factPop{position:absolute;bottom:175px;left:50%;transform:translateX(-50%);max-width:500px;width:90%;background:rgba(0,40,15,0.95);border:1.5px solid rgba(78,255,144,0.4);border-radius:12px;padding:10px 16px;color:#a0ffb8;font-size:12.5px;font-weight:700;text-align:center;z-index:22;display:none;line-height:1.5;}
+</style>
+</head>
+<body>
+<div id="wrapper">
+  <canvas id="c" width="800" height="520"></canvas>
+
+  <div id="hud">
+    <div class="hud-box" id="livesBox">❤️ <span id="livesVal">3</span></div>
+    <div class="hud-box">⭐ <span id="scoreVal">0</span></div>
+    <div class="hud-box">📚 <span id="qCount">Q 0/12</span></div>
+    <div class="hud-box">🔥 <span id="streakVal">0</span> streak</div>
+  </div>
+
+  <div id="feedback-msg"></div>
+  <div id="factPop"></div>
+
+  <div id="qPanel">
+    <div id="timerBar"></div>
+    <div id="qText">Question text here</div>
+    <div id="opts"></div>
+  </div>
+
+  <!-- Start overlay -->
+  <div class="overlay" id="startOverlay">
+    <h1>🌿 BioRun</h1>
+    <p>Run through the jungle! Answer biology questions<br>to leap over obstacles and survive!</p>
+    <p class="sub">🎮 Press SPACE or tap to jump &nbsp;|&nbsp; Answer questions when they appear</p>
+    <br>
+    <button class="btn-big" onclick="startGame()">▶ Start Running!</button>
+  </div>
+
+  <!-- Game over overlay -->
+  <div class="overlay" id="gameoverOverlay" style="display:none;">
+    <h1 id="goTitle">Game Over!</h1>
+    <div class="lives-display" id="goEmoji">💀</div>
+    <p id="goMsg">You answered 0 questions correctly!</p>
+    <div class="stats-row">
+      <div class="stat"><span class="stat-n" id="goScore">0</span><span class="stat-l">⭐ Score</span></div>
+      <div class="stat"><span class="stat-n" id="goCorrect">0</span><span class="stat-l">✅ Correct</span></div>
+      <div class="stat"><span class="stat-n" id="goStreak">0</span><span class="stat-l">🔥 Best Streak</span></div>
+    </div>
+    <button class="btn-big" onclick="restartGame()">🔄 Play Again</button>
+  </div>
+
+  <!-- Win overlay -->
+  <div class="overlay" id="winOverlay" style="display:none;">
+    <h1>🏆 You Won!</h1>
+    <p id="winMsg">Incredible! You completed the BioRun!</p>
+    <div class="stats-row">
+      <div class="stat"><span class="stat-n" id="winScore">0</span><span class="stat-l">⭐ Score</span></div>
+      <div class="stat"><span class="stat-n" id="winCorrect">0</span><span class="stat-l">✅ Correct</span></div>
+      <div class="stat"><span class="stat-n" id="winStreak">0</span><span class="stat-l">🔥 Best Streak</span></div>
+    </div>
+    <button class="btn-big" onclick="restartGame()">🔄 Play Again</button>
+  </div>
+</div>
+
+<script>
+// ═══ QUESTIONS ═══
+const QUESTIONS = [
+  {q:"What is the basic unit of life?",opts:["Tissue","Organ","Cell","Atom"],ans:2,fact:"Every living thing is made of cells — from bacteria to blue whales! 🐋"},
+  {q:"Which pigment makes leaves green and helps in photosynthesis?",opts:["Melanin","Chlorophyll","Haemoglobin","Carotene"],ans:1,fact:"Chlorophyll captures sunlight energy — plants are solar-powered! ☀️"},
+  {q:"What gas do plants release during photosynthesis?",opts:["Carbon dioxide","Nitrogen","Oxygen","Hydrogen"],ans:2,fact:"One large tree can supply enough O₂ for 4 people daily! 🌳"},
+  {q:"Which part of the cell is called its 'control centre'?",opts:["Cell wall","Vacuole","Nucleus","Cytoplasm"],ans:2,fact:"The nucleus holds DNA — the complete blueprint for your entire body! 🧬"},
+  {q:"Animals that eat only plants are called ___.",opts:["Carnivores","Omnivores","Herbivores","Decomposers"],ans:2,fact:"Cows have four stomach chambers to digest tough plant material! 🐄"},
+  {q:"Which organ pumps blood throughout the body?",opts:["Lungs","Kidney","Liver","Heart"],ans:3,fact:"Your heart beats ~100,000 times every single day — non-stop! ❤️"},
+  {q:"Which microorganism turns milk into curd?",opts:["Virus","Fungi","Bacteria","Algae"],ans:2,fact:"Lactobacillus bacteria ferment milk into curd — same process makes cheese! 🧀"},
+  {q:"What do plants mainly use sunlight, water and CO₂ to produce?",opts:["Protein","Fat","Glucose","Vitamins"],ans:2,fact:"Rice, wheat and potatoes are all stored plant glucose (starch)! 🍚"},
+  {q:"Which part of the plant absorbs water from soil?",opts:["Leaves","Stem","Flowers","Roots"],ans:3,fact:"Root hair cells massively increase surface area for water absorption! 💧"},
+  {q:"A frog is a ___ animal — it cannot control its own body temperature.",opts:["Warm-blooded","Mammal","Cold-blooded","Endotherm"],ans:2,fact:"Frogs rely on the sun to warm up — that's why they bask on rocks! 🐸"},
+  {q:"Organisms that break down dead matter and return nutrients to soil are ___.",opts:["Producers","Consumers","Predators","Decomposers"],ans:3,fact:"Earthworms and fungi are decomposers — Earth's natural recyclers! 🍄"},
+  {q:"Which is NOT a characteristic of living things?",opts:["Growth","Reproduction","Rusting","Respiration"],ans:2,fact:"Rusting is a chemical reaction in metals, not a life process! 🦀"},
+];
+
+// ═══ CANVAS SETUP ═══
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = 800, H = 520;
+
+// ═══ GAME STATE ═══
+let running=false, paused=false;
+let score=0, lives=3, streak=0, bestStreak=0, correctCount=0, qAsked=0;
+let qActive=false, answered=false, timerHandle=null, timerWidth=100;
+let currentQ=null, currentQIdx=0, shuffledQs=[];
+let feedTimer=null, factTimer=null;
+
+// ═══ VISUAL CONSTANTS ═══
+const GROUND = H - 80;
+const PLAYER_W = 44, PLAYER_H = 60;
+
+// ═══ PARALLAX LAYERS ═══
+const layers = [
+  {objs:[], speed:0.3, color:'rgba(10,50,10,0.5)', minH:60,maxH:100, minW:30,maxW:60, y: H-200, count:6},
+  {objs:[], speed:0.7, color:'rgba(15,80,15,0.7)', minH:80,maxH:130, minW:20,maxW:45, y: H-230, count:5},
+  {objs:[], speed:1.2, color:'rgba(20,110,20,0.85)', minH:100,maxH:160, minW:15,maxW:35, y: H-260, count:4},
+];
+
+// ═══ PLAYER ═══
+let player = {
+  x: 120, y: GROUND - PLAYER_H,
+  vy: 0, onGround: true,
+  frame: 0, frameTimer: 0,
+  jumpCount: 0,
+  scared: false
+};
+
+const GRAVITY = 0.55;
+const JUMP_FORCE = -13;
+
+// ═══ OBSTACLES ═══
+let obstacles = [];
+let obstTimer = 0;
+let obstInterval = 140; // frames between obstacles
+let gameSpeed = 4;
+let speedMod = 1;
+
+// ═══ PARTICLES ═══
+let particles = [];
+
+// ═══ STARS (background) ═══
+let stars = [];
+for(let i=0;i<40;i++) stars.push({x:Math.random()*W, y:Math.random()*(H*0.45), r:Math.random()*1.5+0.5, twinkle:Math.random()*Math.PI*2});
+
+// ═══ INIT PARALLAX ═══
+function initLayers(){
+  layers.forEach(l=>{
+    l.objs=[];
+    for(let i=0;i<l.count;i++){
+      l.objs.push({x:Math.random()*W*1.2, h:l.minH+Math.random()*(l.maxH-l.minH), w:l.minW+Math.random()*(l.maxW-l.minW)});
+    }
+  });
+}
+
+// ═══ INPUT ═══
+document.addEventListener('keydown', e=>{
+  if(e.code==='Space'){e.preventDefault(); tryJump();}
+});
+canvas.addEventListener('click', ()=>{ if(running && !qActive) tryJump(); });
+
+function tryJump(){
+  if(!running || paused || qActive) return;
+  if(player.onGround || player.jumpCount < 2){
+    player.vy = JUMP_FORCE;
+    player.onGround = false;
+    player.jumpCount++;
+    spawnParticles(player.x+PLAYER_W/2, player.y+PLAYER_H, 5, '#4eff90');
+  }
+}
+
+// ═══ OBSTACLES DEF ═══
+const OBSTACLE_TYPES = [
+  {w:28,h:45,color:'#2d7a22',accent:'#1a4a14',shape:'cactus'},
+  {w:35,h:35,color:'#8B4513',accent:'#5C2E0A',shape:'rock'},
+  {w:25,h:55,color:'#1a6b1a',accent:'#0f4a0f',shape:'spike'},
+];
+
+function spawnObstacle(){
+  const t = OBSTACLE_TYPES[Math.floor(Math.random()*OBSTACLE_TYPES.length)];
+  obstacles.push({
+    x: W+10, y: GROUND - t.h,
+    w: t.w, h: t.h,
+    color: t.color, accent: t.accent, shape: t.shape,
+    speed: gameSpeed * speedMod
+  });
+}
+
+// ═══ PARTICLES ═══
+function spawnParticles(x, y, n, color){
+  for(let i=0;i<n;i++){
+    particles.push({
+      x, y,
+      vx: (Math.random()-0.5)*5,
+      vy: -Math.random()*5-1,
+      life: 1, decay: 0.04+Math.random()*0.04,
+      r: 3+Math.random()*4, color
+    });
+  }
+}
+
+// ═══ START / RESTART ═══
+function startGame(){
+  document.getElementById('startOverlay').style.display='none';
+  document.getElementById('gameoverOverlay').style.display='none';
+  document.getElementById('winOverlay').style.display='none';
+  score=0; lives=3; streak=0; bestStreak=0; correctCount=0; qAsked=0;
+  obstacles=[]; particles=[]; obstTimer=0; qActive=false; answered=false;
+  gameSpeed=4; speedMod=1;
+  player.y=GROUND-PLAYER_H; player.vy=0; player.onGround=true; player.jumpCount=0; player.scared=false;
+  shuffledQs = [...QUESTIONS].sort(()=>Math.random()-0.5);
+  currentQIdx=0;
+  initLayers();
+  updateHUD();
+  running=true;
+  requestAnimationFrame(loop);
+}
+function restartGame(){ startGame(); }
+
+// ═══ HUD ═══
+function updateHUD(){
+  document.getElementById('livesVal').textContent=lives;
+  document.getElementById('scoreVal').textContent=score;
+  document.getElementById('qCount').textContent=`Q ${qAsked}/${QUESTIONS.length}`;
+  document.getElementById('streakVal').textContent=streak;
+}
+
+// ═══ QUESTION LOGIC ═══
+function showQuestion(){
+  if(qAsked >= QUESTIONS.length){ triggerWin(); return; }
+  qActive=true; answered=false; paused=false;
+  currentQ = shuffledQs[currentQIdx % shuffledQs.length];
+  currentQIdx++;
+
+  document.getElementById('qText').textContent = `🌿 ${currentQ.q}`;
+  const opts = document.getElementById('opts');
+  opts.innerHTML='';
+  const letters=['A','B','C','D'];
+  currentQ.opts.forEach((o,i)=>{
+    const btn=document.createElement('button');
+    btn.className='opt';
+    btn.innerHTML=`<span class="opt-letter">${letters[i]}</span> ${o}`;
+    btn.onclick=()=>pickAnswer(i,btn);
+    opts.appendChild(btn);
+  });
+
+  // timer bar
+  timerWidth=100;
+  const bar=document.getElementById('timerBar');
+  bar.style.width='100%';
+  bar.style.transition='none';
+  const timeLimit = 10000;
+  setTimeout(()=>{
+    bar.style.transition=`width ${timeLimit}ms linear`;
+    bar.style.width='0%';
+  },50);
+
+  clearTimeout(timerHandle);
+  timerHandle=setTimeout(()=>{ if(!answered) timeUp(); }, timeLimit);
+
+  document.getElementById('qPanel').classList.add('show');
+}
+
+function pickAnswer(i, btn){
+  if(answered) return;
+  answered=true;
+  clearTimeout(timerHandle);
+  document.querySelectorAll('.opt').forEach(b=>b.style.pointerEvents='none');
+
+  const correct = i===currentQ.ans;
+  btn.classList.add(correct?'correct':'wrong');
+  if(!correct) document.querySelectorAll('.opt')[currentQ.ans].classList.add('correct');
+
+  if(correct){
+    score += 15 + streak*3;
+    streak++; bestStreak=Math.max(bestStreak,streak);
+    correctCount++;
+    showFeedback('✅ Correct! +' + (15+streak*3) + ' pts','good');
+    spawnParticles(player.x+PLAYER_W/2, player.y, 12, '#4eff90');
+    gameSpeed = Math.min(gameSpeed+0.2, 7);
+  } else {
+    lives--;
+    streak=0;
+    showFeedback('❌ Wrong! -1 life','bad');
+    player.scared=true; setTimeout(()=>player.scared=false,600);
+    spawnParticles(player.x+PLAYER_W/2, player.y+PLAYER_H/2, 10,'#ff4444');
+  }
+
+  qAsked++;
+  updateHUD();
+  showFact(currentQ.fact, correct);
+
+  setTimeout(()=>{
+    hideQuestion();
+    if(lives<=0){ endGame(); return; }
+    if(qAsked>=QUESTIONS.length){ setTimeout(triggerWin,400); }
+  }, 1800);
+}
+
+function timeUp(){
+  if(answered) return;
+  answered=true;
+  lives--;
+  streak=0;
+  qAsked++;
+  showFeedback('⏰ Too slow! -1 life','bad');
+  player.scared=true; setTimeout(()=>player.scared=false,600);
+  updateHUD();
+  setTimeout(()=>{
+    hideQuestion();
+    if(lives<=0){ endGame(); return; }
+    if(qAsked>=QUESTIONS.length){ setTimeout(triggerWin,400); }
+  },1000);
+}
+
+function hideQuestion(){
+  document.getElementById('qPanel').classList.remove('show');
+  qActive=false;
+}
+
+function showFeedback(msg, type){
+  const el=document.getElementById('feedback-msg');
+  el.textContent=msg; el.className='show '+type;
+  clearTimeout(feedTimer);
+  feedTimer=setTimeout(()=>{ el.className=''; },2000);
+}
+
+function showFact(fact, correct){
+  if(!correct) return;
+  const el=document.getElementById('factPop');
+  el.textContent='💡 '+fact;
+  el.style.display='block';
+  clearTimeout(factTimer);
+  factTimer=setTimeout(()=>{ el.style.display='none'; },2500);
+}
+
+// ═══ END GAME ═══
+function endGame(){
+  running=false; hideQuestion();
+  document.getElementById('factPop').style.display='none';
+  const pct=Math.round(correctCount/QUESTIONS.length*100);
+  let title='Game Over!', emoji='💀';
+  if(correctCount>=QUESTIONS.length*0.7){ emoji='😅'; title='So Close!'; }
+  document.getElementById('goTitle').textContent=title;
+  document.getElementById('goEmoji').textContent=emoji;
+  document.getElementById('goMsg').textContent=`You answered ${correctCount}/${QUESTIONS.length} questions correctly!`;
+  document.getElementById('goScore').textContent=score;
+  document.getElementById('goCorrect').textContent=correctCount;
+  document.getElementById('goStreak').textContent=bestStreak;
+  document.getElementById('gameoverOverlay').style.display='flex';
+}
+
+function triggerWin(){
+  running=false; hideQuestion();
+  document.getElementById('factPop').style.display='none';
+  const pct=Math.round(correctCount/QUESTIONS.length*100);
+  document.getElementById('winMsg').textContent=
+    pct>=80?`Outstanding! ${pct}% correct — you're a Biology Champion! 🏆`:
+    pct>=60?`Great run! ${pct}% correct — keep studying! 🌿`:
+    `You finished! ${pct}% correct — try again for a higher score! 📚`;
+  document.getElementById('winScore').textContent=score;
+  document.getElementById('winCorrect').textContent=correctCount;
+  document.getElementById('winStreak').textContent=bestStreak;
+  document.getElementById('winOverlay').style.display='flex';
+}
+
+// ═══ DRAW HELPERS ═══
+function drawSky(t){
+  const grad=ctx.createLinearGradient(0,0,0,H*0.65);
+  grad.addColorStop(0,'#060d1a');
+  grad.addColorStop(0.5,'#0a1f0f');
+  grad.addColorStop(1,'#0f2e10');
+  ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
+
+  // stars twinkle
+  stars.forEach(s=>{
+    s.twinkle+=0.03;
+    const a=0.4+0.4*Math.sin(s.twinkle);
+    ctx.globalAlpha=a;
+    ctx.fillStyle='#c8ffda';
+    ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.fill();
+  });
+  ctx.globalAlpha=1;
+
+  // moon
+  ctx.fillStyle='rgba(200,255,220,0.9)';
+  ctx.beginPath(); ctx.arc(700,50,22,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='rgba(5,20,8,0.6)';
+  ctx.beginPath(); ctx.arc(710,46,18,0,Math.PI*2); ctx.fill();
+}
+
+function drawGround(){
+  // ground fill
+  const ggrad=ctx.createLinearGradient(0,GROUND,0,H);
+  ggrad.addColorStop(0,'#1a5e1a');
+  ggrad.addColorStop(0.3,'#145014');
+  ggrad.addColorStop(1,'#0a2e0a');
+  ctx.fillStyle=ggrad; ctx.fillRect(0,GROUND,W,H-GROUND);
+
+  // grass top strip
+  ctx.fillStyle='#2ecc71';
+  ctx.fillRect(0,GROUND,W,8);
+
+  // ground texture dots
+  ctx.fillStyle='rgba(0,0,0,0.2)';
+  for(let x=0;x<W;x+=30){
+    ctx.fillRect(x, GROUND+14, 18, 3);
+    ctx.fillRect(x+15, GROUND+24, 12, 2);
+  }
+}
+
+function drawLayer(l, t){
+  l.objs.forEach(o=>{
+    o.x -= l.speed * speedMod;
+    if(o.x + o.w < -10){
+      o.x = W + Math.random()*200;
+      o.h = l.minH + Math.random()*(l.maxH-l.minH);
+      o.w = l.minW + Math.random()*(l.maxW-l.minW);
+    }
+    // draw tree silhouette
+    ctx.fillStyle=l.color;
+    // trunk
+    const tw=o.w*0.2, th=o.h*0.35;
+    ctx.fillRect(o.x+o.w/2-tw/2, l.y+o.h-th, tw, th);
+    // canopy
+    ctx.beginPath();
+    ctx.ellipse(o.x+o.w/2, l.y+o.h*0.5, o.w/2, o.h*0.65, 0,0,Math.PI*2);
+    ctx.fill();
+  });
+}
+
+function drawObstacle(ob){
+  ctx.fillStyle=ob.color;
+  if(ob.shape==='cactus'){
+    ctx.fillRect(ob.x+ob.w*0.3,ob.y,ob.w*0.4,ob.h);
+    ctx.fillRect(ob.x,ob.y+ob.h*0.25,ob.w*0.3,ob.h*0.4);
+    ctx.fillRect(ob.x+ob.w*0.7,ob.y+ob.h*0.3,ob.w*0.3,ob.h*0.35);
+    // spikes
+    ctx.fillStyle=ob.accent;
+    ctx.fillRect(ob.x+ob.w*0.3,ob.y-5,ob.w*0.4,8);
+    ctx.fillRect(ob.x-3,ob.y+ob.h*0.25,6,6);
+    ctx.fillRect(ob.x+ob.w-3,ob.y+ob.h*0.3,6,6);
+  } else if(ob.shape==='rock'){
+    ctx.beginPath();
+    ctx.ellipse(ob.x+ob.w/2,ob.y+ob.h*0.7,ob.w/2,ob.h*0.55,0,0,Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle=ob.accent;
+    ctx.beginPath();
+    ctx.ellipse(ob.x+ob.w*0.35,ob.y+ob.h*0.5,ob.w*0.2,ob.h*0.2,0,0,Math.PI*2);
+    ctx.fill();
+  } else { // spike
+    ctx.beginPath();
+    ctx.moveTo(ob.x+ob.w/2,ob.y);
+    ctx.lineTo(ob.x+ob.w,ob.y+ob.h);
+    ctx.lineTo(ob.x,ob.y+ob.h);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle=ob.accent;
+    ctx.beginPath();
+    ctx.moveTo(ob.x+ob.w/2,ob.y+8);
+    ctx.lineTo(ob.x+ob.w*0.7,ob.y+ob.h*0.6);
+    ctx.lineTo(ob.x+ob.w*0.3,ob.y+ob.h*0.6);
+    ctx.closePath(); ctx.fill();
+  }
+}
+
+function drawPlayer(t){
+  const px=player.x, py=player.y;
+  const bounce = player.onGround ? Math.sin(t*0.12)*2 : 0;
+  const scared = player.scared;
+
+  // shadow
+  ctx.fillStyle='rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(px+PLAYER_W/2, GROUND+4, PLAYER_W*0.4, 6, 0,0,Math.PI*2);
+  ctx.fill();
+
+  // legs
+  const legAnim = player.onGround ? Math.sin(t*0.18)*10 : 0;
+  ctx.fillStyle=scared?'#aa2200':'#1a6b1a';
+  // left leg
+  ctx.fillRect(px+8, py+PLAYER_H*0.62+bounce, 12, 20+Math.abs(legAnim*0.5));
+  // right leg
+  ctx.fillRect(px+PLAYER_W-20, py+PLAYER_H*0.62+bounce, 12, 20-Math.abs(legAnim*0.5));
+
+  // shoes
+  ctx.fillStyle='#5C3317';
+  ctx.beginPath(); ctx.ellipse(px+14, py+PLAYER_H*0.62+bounce+20, 10,6,0,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(px+PLAYER_W-14, py+PLAYER_H*0.62+bounce+20, 10,6,0,0,Math.PI*2); ctx.fill();
+
+  // body
+  const bodyColor = scared?'#cc3300':player.onGround?'#2ecc71':'#27ae60';
+  ctx.fillStyle=bodyColor;
+  ctx.beginPath();
+  ctx.roundRect(px+4, py+PLAYER_H*0.28+bounce, PLAYER_W-8, PLAYER_H*0.38, 8);
+  ctx.fill();
+
+  // lab coat stripe
+  ctx.fillStyle='rgba(255,255,255,0.3)';
+  ctx.fillRect(px+PLAYER_W/2-3, py+PLAYER_H*0.3+bounce, 6, PLAYER_H*0.35);
+
+  // arms
+  ctx.fillStyle=bodyColor;
+  const armAnim = player.onGround ? Math.sin(t*0.18+Math.PI)*8 : -15;
+  ctx.save(); ctx.translate(px+4, py+PLAYER_H*0.33+bounce);
+  ctx.rotate((armAnim)*Math.PI/180); ctx.fillRect(-4,0,8,18); ctx.restore();
+  ctx.save(); ctx.translate(px+PLAYER_W-4, py+PLAYER_H*0.33+bounce);
+  ctx.rotate((-armAnim)*Math.PI/180); ctx.fillRect(-4,0,8,18); ctx.restore();
+
+  // head
+  ctx.fillStyle='#f5cba7';
+  ctx.beginPath();
+  ctx.ellipse(px+PLAYER_W/2, py+PLAYER_H*0.18+bounce, 16,18,0,0,Math.PI*2);
+  ctx.fill();
+
+  // hair / helmet
+  ctx.fillStyle=scared?'#cc3300':'#1a4a1a';
+  ctx.beginPath();
+  ctx.ellipse(px+PLAYER_W/2, py+PLAYER_H*0.08+bounce, 16,13,0,0,Math.PI*2);
+  ctx.fill();
+
+  // eyes
+  ctx.fillStyle='#fff';
+  ctx.beginPath(); ctx.ellipse(px+PLAYER_W/2-5, py+PLAYER_H*0.17+bounce, 5,5,0,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(px+PLAYER_W/2+5, py+PLAYER_H*0.17+bounce, 5,5,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle=scared?'#ff0000':'#1a1a1a';
+  const eyeOff = scared?0:1;
+  ctx.beginPath(); ctx.ellipse(px+PLAYER_W/2-5+eyeOff, py+PLAYER_H*0.17+bounce, 3,3,0,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(px+PLAYER_W/2+5+eyeOff, py+PLAYER_H*0.17+bounce, 3,3,0,0,Math.PI*2); ctx.fill();
+
+  // smile/scared mouth
+  ctx.strokeStyle='#5a3a1a'; ctx.lineWidth=1.5; ctx.lineCap='round';
+  ctx.beginPath();
+  if(scared){
+    ctx.arc(px+PLAYER_W/2, py+PLAYER_H*0.23+bounce, 5, 0, Math.PI);
+    ctx.stroke();
+  } else {
+    ctx.arc(px+PLAYER_W/2, py+PLAYER_H*0.21+bounce, 5, 0, Math.PI, true);
+    ctx.stroke();
+  }
+
+  // dna badge
+  if(!scared){
+    ctx.fillStyle='rgba(255,255,255,0.85)';
+    ctx.font='bold 10px Nunito'; ctx.textAlign='center';
+    ctx.fillText('🧬', px+PLAYER_W/2, py+PLAYER_H*0.47+bounce);
+  }
+}
+
+function drawParticles(){
+  particles.forEach(p=>{
+    ctx.globalAlpha=p.life;
+    ctx.fillStyle=p.color;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
+  });
+  ctx.globalAlpha=1;
+}
+
+// ═══ COLLISION ═══
+function checkCollision(ob){
+  const margin=8;
+  return player.x+margin < ob.x+ob.w &&
+    player.x+PLAYER_W-margin > ob.x &&
+    player.y+margin < ob.y+ob.h &&
+    player.y+PLAYER_H-margin > ob.y;
+}
+
+// ═══ QUESTION TRIGGER ═══
+let questionTriggerObst = null;
+
+// Every N obstacles, a "question obstacle" spawns — glowing
+function spawnQuestionObstacle(){
+  if(qAsked>=QUESTIONS.length) return;
+  const ob={
+    x:W+10, y:GROUND-60,
+    w:40, h:60,
+    color:'#f1c40f', accent:'#e67e22',
+    shape:'question', speed: gameSpeed*speedMod*0.6,
+    isQuestion:true
+  };
+  obstacles.push(ob);
+  questionTriggerObst=ob;
+}
+
+function drawQuestionObstacle(ob, t){
+  const pulse = 1+Math.sin(t*0.12)*0.07;
+  ctx.save(); ctx.translate(ob.x+ob.w/2, ob.y+ob.h/2); ctx.scale(pulse,pulse);
+  // glow
+  ctx.shadowColor='#f1c40f'; ctx.shadowBlur=20;
+  ctx.fillStyle='#f39c12';
+  ctx.beginPath(); ctx.roundRect(-20,-30,40,60,10); ctx.fill();
+  ctx.shadowBlur=0;
+  // question mark
+  ctx.fillStyle='#fff';
+  ctx.font='bold 32px Baloo 2, cursive';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('?',0,2);
+  ctx.restore();
+
+  // label
+  ctx.fillStyle='#ffe082';
+  ctx.font='bold 11px Nunito'; ctx.textAlign='center';
+  ctx.fillText('ANSWER!', ob.x+ob.w/2, ob.y-10);
+}
+
+// ═══ MAIN LOOP ═══
+let t=0;
+let obstSinceQuestion=0;
+const QUESTION_EVERY=3; // question obstacle every 3 normal obstacles
+
+function loop(){
+  if(!running){ return; }
+  t++;
+
+  ctx.clearRect(0,0,W,H);
+
+  // draw bg
+  drawSky(t);
+  layers.forEach(l=>drawLayer(l,t));
+  drawGround();
+
+  // update & draw obstacles
+  obstTimer++;
+  const spawnRate = Math.max(60, obstInterval - t*0.05);
+
+  if(!qActive && obstTimer > spawnRate){
+    obstTimer=0;
+    obstSinceQuestion++;
+    if(obstSinceQuestion >= QUESTION_EVERY && qAsked < QUESTIONS.length){
+      obstSinceQuestion=0;
+      spawnQuestionObstacle();
+    } else {
+      spawnObstacle();
+    }
+  }
+
+  for(let i=obstacles.length-1;i>=0;i--){
+    const ob=obstacles[i];
+    if(!qActive) ob.x -= ob.speed;
+
+    if(ob.x+ob.w < -20){ obstacles.splice(i,1); continue; }
+
+    if(ob.isQuestion){
+      drawQuestionObstacle(ob,t);
+      // trigger question when close
+      if(!qActive && ob.x < player.x+PLAYER_W+60 && !ob._triggered){
+        ob._triggered=true;
+        ob.speed=0;
+        obstacles.forEach(o=>{ if(!o.isQuestion) o._frozen=true; });
+        setTimeout(()=>showQuestion(),200);
+      }
+      // after question answered, remove it
+      if(answered && ob._triggered && ob.x > -100){
+        ob.speed = gameSpeed*speedMod;
+      }
+    } else {
+      if(ob._frozen && !qActive) ob._frozen=false;
+      if(!ob._frozen) drawObstacle(ob);
+      else drawObstacle(ob);
+
+      if(!qActive && checkCollision(ob)){
+        obstacles.splice(i,1);
+        lives--;
+        streak=0;
+        player.vy=JUMP_FORCE*0.8;
+        player.scared=true; setTimeout(()=>player.scared=false,600);
+        showFeedback('💥 Ouch! -1 life','bad');
+        spawnParticles(player.x+PLAYER_W/2,player.y+PLAYER_H/2,15,'#ff4444');
+        updateHUD();
+        if(lives<=0){ endGame(); return; }
+      }
+    }
+  }
+
+  // player physics
+  if(!qActive){
+    player.vy += GRAVITY;
+    player.y += player.vy;
+    if(player.y >= GROUND-PLAYER_H){
+      player.y=GROUND-PLAYER_H;
+      player.vy=0;
+      player.onGround=true;
+      player.jumpCount=0;
+    } else {
+      player.onGround=false;
+    }
+  }
+
+  // particles
+  particles.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.vy+=0.15; p.life-=p.decay; });
+  particles=particles.filter(p=>p.life>0);
+  drawParticles();
+
+  drawPlayer(t);
+
+  // score creep
+  if(!qActive) score += 0.03;
+  if(t%60===0) updateHUD();
+
+  requestAnimationFrame(loop);
+}
+
+// ─── kick off ───
+initLayers();
+</script>
+</body>
+</html>
